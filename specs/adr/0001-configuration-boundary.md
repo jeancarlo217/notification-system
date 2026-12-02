@@ -28,8 +28,9 @@ patching and no Django machinery, which is what `specs/testing.md` asks of a dec
 
 **Variable names.** `DJANGO_SECRET_KEY`, `DJANGO_DEBUG`, `DJANGO_ALLOWED_HOSTS` and
 `DJANGO_DATABASE_PATH` for infrastructure, unchanged from B1. `DEADLINER_ALERT_THRESHOLDS`,
-`DEADLINER_WHATSAPP_NUMBER`, `DEADLINER_MESSAGE_TEMPLATE`, `DEADLINER_SECRET_PATH_SEGMENT` and
-`DEADLINER_TIMEZONE` for the business values.
+`DEADLINER_WHATSAPP_DESTINATION` (`DEADLINER_WHATSAPP_NUMBER` until B26 delivered the dated note
+below), `DEADLINER_MESSAGE_TEMPLATE`, `DEADLINER_SECRET_PATH_SEGMENT` and `DEADLINER_TIMEZONE` for
+the business values.
 
 **No business value has a default in code.** All five are required and a missing one is an error.
 A default of `(30, 7, 0)` compiled into the module is the literal I4 forbids, however overridable
@@ -47,7 +48,7 @@ because that text reaches the logs (I7).
 | Value | Form | Reason |
 | --- | --- | --- |
 | Thresholds | `tuple[int, ...]`, distinct, ordered from the earliest warning to the due date | the loader owns the order, so no caller sorts again |
-| Number | digits only, country code first, no plus sign | every vendor format is reached by adding characters to this one, and OQ-1 is still open on the exact form Evolution API accepts |
+| Destination | a group identifier `<digits>@g.us` kept verbatim, or digits only, country code first, no plus sign | foundation section 4 v0.4 sends the warnings to a group; the vendor's `createJid` at tag 2.3.7 passes an `@g.us` string through untouched, so one field carries both and the loader validates rather than transforms |
 | Template | a `str.format` string over `MESSAGE_TEMPLATE_FIELDS` | those four fields are the ones foundation section 4 names |
 | Path segment | at least 3 characters of `A-Za-z0-9_-` | foundation section 6, revised on 2026-08-31, wants a short link people can be sent and can type; the floor only keeps the URL mount from being handed an empty or one letter value |
 | Time zone | a `zoneinfo.ZoneInfo`, resolved at startup | an invalid name is caught on boot rather than during a run |
@@ -59,10 +60,10 @@ because that pair refuses every request.
 ## Consequences
 
 B7 renders warnings against `MESSAGE_TEMPLATE_FIELDS` imported from this module rather than
-retyping the names. B8's adapter maps the digits-only number into the `number` field of Evolution's
-send body, whose shape the spike recorded in `specs/dependencies.md` while OQ-1 stays open. B11
-provisions the nine variables of this project on the host, alongside the Evolution keys that the
-spike added and that this boundary does not read.
+retyping the names. B8's adapter puts the destination verbatim into the `number` field of
+Evolution's send body, whose shape the spike recorded in `specs/dependencies.md`. B11 provisions
+the nine business and infrastructure variables of this project on the host, and since B26 the
+gateway variables beside them.
 
 A missing or malformed variable stops the process at startup instead of failing later. That is the
 intended trade: the daily run must not discover a broken template at send time.
@@ -107,3 +108,46 @@ project reads `os.environ`. They are infrastructure and not business values, so 
 `DJANGO_DATABASE_PATH` in `DjangoConfig` rather than in `DeadlinerConfig`, and the API key is a
 credential: it never appears in a `ConfigError` message, the same rule the secret path segment
 already carries and for the same reason (I5, I7).
+
+Delivered by B26 on 2026-09-03, which settled the one rule the note above left open: **the gateway
+is declared by its address**. `EVOLUTION_BASE_URL` and `EVOLUTION_INSTANCE_NAME` are what say a
+gateway exists, and when either is set all three values are required and a missing one is an error
+naming it. An environment carrying `EVOLUTION_API_KEY` alone configures no gateway and boots
+unchanged, which is not a convenience: Compose has demanded that key since the B8 spike even from a
+deployment that only starts `web`, so a live phase one host already has it in a file nobody edited,
+and a rule counting the key as a declaration would refuse to start the running system on its next
+deploy. `EvolutionConfig` is therefore `None` where nothing is configured, reached through the
+typed accessor `get_evolution_config()` beside `get_config()`, and refusing to send without one is
+the daily run's job (B8) rather than this boundary's. The base URL is stored without its trailing
+slash, since the adapter writes paths onto it, and the instance name is validated as the URL
+segment it becomes.
+
+**Note, 2026-10-27, the wording closes and the destination is proven.** Foundation section 4 now
+carries the approved text, so the message values this boundary owns are settled and B27 delivers
+them rather than deciding them.
+
+`DEADLINER_MESSAGE_TEMPLATE` gains a fifth field, `deadline`, beside the four it already allows,
+and that field is the only one the engine computes instead of the record providing it.
+`DEADLINER_MESSAGE_HEADER` is as the note above describes, over `count` and `date`. Five further
+variables carry the phrase that fills `deadline`, each a `str.format` string over the single field
+`days` and each allowed to use no field at all:
+`DEADLINER_DEADLINE_FUTURE` for two days out or more, `DEADLINER_DEADLINE_TOMORROW`,
+`DEADLINER_DEADLINE_TODAY`, `DEADLINER_DEADLINE_YESTERDAY` and `DEADLINER_DEADLINE_OVERDUE` for two
+days past or more. `days` is handed to them as a count and never as a signed integer, because the
+sign is what chose the phrase, so no phrase has to render a minus sign. All five are required and
+have no default in code, exactly like the five values this ADR opens with (I4), which takes the
+required business block from six variables to twelve.
+
+Twelve required strings for one message is the cost of this shape and it is worth naming rather
+than discovering. The alternative was one template over a signed integer, which costs one variable
+and prints `vence em 0 dias` on the due date and `vence em -3 dias` after it, in the two cases a
+person most needs to read. Portuguese inflects and a template cannot, so either the engine chooses
+among phrases the owner wrote or the owner writes a phrase that is wrong some days.
+
+Two behaviours of `str.format` were confirmed by running them on 2026-10-27 and are recorded in
+`specs/dependencies.md`, because both widen what a template may contain: a format spec such as
+`{due_date:%d/%m/%Y}` reaches `date.__format__` and renders the Brazilian order, and
+`string.Formatter().parse` reports only the field name, so the spec passes the field validation
+untouched. The destination rule is also no longer reasoned from source alone: the group identifier
+of the real destination group loaded through this boundary and was accepted on 2026-10-27, when
+OQ-1 closed.
