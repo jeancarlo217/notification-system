@@ -222,10 +222,10 @@ blocks on them.
 
 ## Deploying to a VPS
 
-The host is a VPS running this stack with gunicorn, decided by the owner. **The rest of deployment
-is genuinely undecided and this file will not pretend otherwise**: whether Cloudflare fronts it by
-Tunnel or by proxied DNS is open question OQ-2 in `specs/foundation.md`, and backlog item B11 is
-blocked on it. What follows is the part that is settled.
+The host is a VPS running this stack with gunicorn, decided by the owner. Cloudflare will front it
+by Tunnel, decided on 2026-08-31 when OQ-2 in `specs/foundation.md` closed, but the zone migration
+that needs is deferred to the pass that carries Ecobalance 2.0, so until then the host's own nginx
+stands in front (backlog B11, and the section on the reverse proxy below).
 
 Build and run exactly what you run locally. Development and production differ in configuration,
 never in architecture.
@@ -294,9 +294,19 @@ server usually has neither.
 
    It must print `0`. If it prints anything else, stop and ask before going on.
 
-2. **Edit `.env`.** Add the eight message lines from `.env.example` exactly as they are there
+2. **Edit `.env`.** First the destination, because without it the process refuses to start:
+   the live file still says `DEADLINER_WHATSAPP_NUMBER`, a name that stopped existing in backlog
+   B26. Rename that line to `DEADLINER_WHATSAPP_DESTINATION` and give it the group identifier,
+   which step 7 confirms against the vendor:
+
+   ```bash
+   DEADLINER_WHATSAPP_DESTINATION=120363414307941525@g.us
+   ```
+
+   Then add the eight message lines from `.env.example` exactly as they are there
    (`DEADLINER_SEND_TIME`, `DEADLINER_MESSAGE_HEADER`, `DEADLINER_MESSAGE_TEMPLATE` replacing the
-   old one, and the five `DEADLINER_DEADLINE_` phrases). Then the gateway:
+   old one, and the five `DEADLINER_DEADLINE_` phrases). The old `DEADLINER_ALERT_THRESHOLDS`
+   line is ignored and can be deleted. Then the gateway:
 
    ```bash
    EVOLUTION_BASE_URL=http://evolution:8080
